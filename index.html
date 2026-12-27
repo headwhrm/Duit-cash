@@ -69,6 +69,7 @@
         .form-group { margin-bottom: 12px; }
         .form-group label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
         .form-control { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; }
+        .nominal-input { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
         .submit-btn { width: 100%; border: none; padding: 13px; border-radius: 12px; color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; margin-top: 6px; }
         .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-radius: 12px; background: var(--card-sub); border: 1px solid var(--border); margin-bottom: 8px; gap: 10px; }
         .tx-title { font-size: 14px; font-weight: 700; }
@@ -189,7 +190,7 @@
             <form id="transaction-form">
                 <div class="form-group">
                     <label>Nominal (Rp)</label>
-                    <input type="number" id="tx-amount" class="form-control" required min="1" placeholder="Contoh: 150000">
+                    <input type="text" inputmode="numeric" id="tx-amount" class="form-control nominal-input" required placeholder="Contoh: 1.500.000" oninput="formatNominalInput(this)">
                 </div>
                 <div class="grid-2">
                     <div class="form-group">
@@ -240,7 +241,7 @@
             <form id="transfer-form">
                 <div class="form-group">
                     <label>Nominal (Rp)</label>
-                    <input type="number" id="tf-amount" class="form-control" required min="1" placeholder="Contoh: 500000">
+                    <input type="text" inputmode="numeric" id="tf-amount" class="form-control nominal-input" required placeholder="Contoh: 1.000.000" oninput="formatNominalInput(this)">
                 </div>
                 <div class="grid-2">
                     <div class="form-group">
@@ -324,6 +325,18 @@
     let currentType = 'expense';
     let transactions = JSON.parse(localStorage.getItem('db_transactions') || '[]');
     let loans = JSON.parse(localStorage.getItem('db_loans') || '[]');
+
+    // Otomatis tambahkan titik ribuan saat mengetik angka
+    function formatNominalInput(input) {
+        const digits = input.value.replace(/\D/g, '');
+        input.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+    }
+
+    // Ambil angka murni tanpa titik untuk disimpan
+    function parseNominalInput(inputId) {
+        const raw = document.getElementById(inputId).value.replace(/\D/g, '');
+        return Number(raw || 0);
+    }
 
     function formatRupiah(num) { return 'Rp ' + Number(num || 0).toLocaleString('id-ID'); }
     function todayStr() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().split('T')[0]; }
@@ -541,7 +554,8 @@
 
         document.getElementById('transaction-form').addEventListener('submit', e => {
             e.preventDefault();
-            const amount = Number(document.getElementById('tx-amount').value);
+            const amount = parseNominalInput('tx-amount');
+            if (amount <= 0) { showToast('Masukkan nominal yang valid!'); return; }
             const account = document.getElementById('tx-account').value;
             const person = document.getElementById('tx-person').value;
             const category = document.getElementById('tx-category').value;
@@ -573,7 +587,8 @@
 
         document.getElementById('transfer-form').addEventListener('submit', e => {
             e.preventDefault();
-            const amount = Number(document.getElementById('tf-amount').value);
+            const amount = parseNominalInput('tf-amount');
+            if (amount <= 0) { showToast('Masukkan nominal yang valid!'); return; }
             const fromAccount = document.getElementById('tf-from').value;
             const toAccount = document.getElementById('tf-to').value;
             const date = document.getElementById('tf-date').value;
