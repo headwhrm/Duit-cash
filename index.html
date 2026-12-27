@@ -325,14 +325,14 @@
     let currentType = 'expense';
     let transactions = JSON.parse(localStorage.getItem('db_transactions') || '[]');
     let loans = JSON.parse(localStorage.getItem('db_loans') || '[]');
+    let isSyncing = false;
+    let lastSaveTime = 0;
 
-    // Otomatis tambahkan titik ribuan saat mengetik angka
     function formatNominalInput(input) {
         const digits = input.value.replace(/\D/g, '');
         input.value = digits ? Number(digits).toLocaleString('id-ID') : '';
     }
 
-    // Ambil angka murni tanpa titik untuk disimpan
     function parseNominalInput(inputId) {
         const raw = document.getElementById(inputId).value.replace(/\D/g, '');
         return Number(raw || 0);
@@ -513,12 +513,27 @@
             </div>`;
         }).join('');
     }
-    function saveLocalAndSync() {
+    async function saveLocalAndSync() {
         localStorage.setItem('db_transactions', JSON.stringify(transactions));
         localStorage.setItem('db_loans', JSON.stringify(loans));
         renderDashboard();
+
         if (SCRIPT_URL.startsWith('http')) {
-            fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync', transactions, loans }) }).catch(() => {});
+            isSyncing = true;
+            lastSaveTime = Date.now();
+            document.getElementById('sync-status').textContent = 'Menyimpan ke Google Sheets...';
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'sync', transactions, loans })
+                });
+            } catch (e) {}
+            setTimeout(() => {
+                isSyncing = false;
+                document.getElementById('sync-status').textContent = 'Tersinkron • Auto-refresh 5 dtk';
+            }, 4000);
         }
     }
     function deleteTransaction(id) {
@@ -528,11 +543,11 @@
         showToast('Transaksi dihapus');
     }
     async function loadFromSheets() {
-        if (!SCRIPT_URL.startsWith('http')) return;
+        if (!SCRIPT_URL.startsWith('http') || isSyncing || (Date.now() - lastSaveTime < 5000)) return;
         try {
             const res = await fetch(SCRIPT_URL + '?action=getData');
             const data = JSON.parse(await res.text());
-            if (data.status === 'success') {
+            if (data.status === 'success' && !isSyncing && (Date.now() - lastSaveTime >= 5000)) {
                 transactions = data.transactions || [];
                 loans = data.loans || [];
                 localStorage.setItem('db_transactions', JSON.stringify(transactions));
