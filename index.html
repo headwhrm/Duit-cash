@@ -320,8 +320,7 @@
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzHevrFOZy8jS7H3M5CFm7pKgUeJyO8vqVZqdYFnocy5rVPcml0NvpP8TY_uvS-LYK3/exec';
 
     const INCOME_CATEGORIES = ['Gaji Suami', 'Gaji Istri', 'Bonus / THR', 'Pinjaman', 'Lainnya'];
-    const EXPENSE_CATEGORIES = ['Belanja Dapur', 'Makan & Minum', 'Tagihan / Listrik', 'Bensin / Transport', 'Anak', 'Bayar Arisan', 'Pinjaman', 'Lainnya'];
-
+    const EXPENSE_CATEGORIES = ['Belanja Dapur', 'Makan & Minum', 'Perlengkapan Mandi', 'Air PAM', 'Kosmetik', 'Tagihan / Listrik', 'Bensin / Transport', 'Anak', 'Bayar Arisan', 'Pinjaman', 'Lainnya'];
     let currentType = 'expense';
     let transactions = JSON.parse(localStorage.getItem('db_transactions') || '[]');
     let loans = JSON.parse(localStorage.getItem('db_loans') || '[]');
