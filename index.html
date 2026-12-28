@@ -125,7 +125,7 @@
             </div>
             <button type="button" class="top-exp" onclick="openLargestExpenseDetail()">
                 <div>
-                    <div style="font-size:11px; color:var(--muted); font-weight:700;">Pengeluaran Terbesar</div>
+                    <div style="font-size:11px; color:var(--muted); font-weight:700;">Pengeluaran Terbesar (Klik lihat urutan)</div>
                     <div id="largest-expense-cat" style="font-size:13px; font-weight:800; margin-top:2px;">Belum ada</div>
                 </div>
                 <div id="largest-expense-amt" style="font-size:14px; font-weight:800; color:#e11d48;">Rp 0</div>
@@ -504,18 +504,54 @@ document.getElementById('largest-expense-amt').textContent = formatRupiah(topAmt
         openView('cycle-detail');
     }
     function openLargestExpenseDetail() {
-    if (!currentLargestCategory) {
+    const { startStr, endStr } = getCycleRange();
+    const byCat = {};
+    const countByCat = {};
+
+    transactions.forEach(t => {
+        if (t.type === 'expense' && t.date >= startStr && t.date <= endStr) {
+            const cat = (t.category || 'Lainnya').trim();
+            byCat[cat] = (byCat[cat] || 0) + Number(t.amount || 0);
+            countByCat[cat] = (countByCat[cat] || 0) + 1;
+        }
+    });
+
+    const sortedCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+
+    if (!sortedCats.length) {
         showToast('Belum ada pengeluaran di siklus ini');
         return;
     }
+
+    document.getElementById('cycle-detail-title').textContent = `Urutan Pengeluaran (${formatDateID(startStr)} - ${formatDateID(endStr)})`;
+    document.getElementById('cycle-detail-list').innerHTML = sortedCats.map(([cat, total], idx) => `
+        <div class="tx-item" style="cursor:pointer;" onclick="openCategoryTxDetail('${cat.replace(/'/g, "\\'")}')">
+            <div>
+                <div class="tx-title">#${idx + 1} ${cat}</div>
+                <div class="tx-sub">${countByCat[cat]}x transaksi • Klik untuk lihat rincian</div>
+            </div>
+            <div class="tx-right">
+                <span class="c-exp">${formatRupiah(total)}</span>
+                <span style="color:var(--muted); font-weight:800;">›</span>
+            </div>
+        </div>
+    `).join('');
+
+    openView('cycle-detail');
+}
+
+function openCategoryTxDetail(categoryName) {
     const { startStr, endStr } = getCycleRange();
     const list = transactions
-        .filter(t => t.type === 'expense' && (t.category || 'Lainnya').trim() === currentLargestCategory && t.date >= startStr && t.date <= endStr)
+        .filter(t => t.type === 'expense' && (t.category || 'Lainnya').trim() === categoryName && t.date >= startStr && t.date <= endStr)
         .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
     const totalCat = list.reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
-    document.getElementById('cycle-detail-title').textContent = `Rincian ${currentLargestCategory} • Total ${formatRupiah(totalCat)}`;
-    document.getElementById('cycle-detail-list').innerHTML = list.length ? list.map(t => createTxHtml(t)).join('') : '<p style="text-align:center;color:var(--muted);padding:20px;">Belum ada data.</p>';
+    document.getElementById('cycle-detail-title').textContent = `Rincian ${categoryName} • Total ${formatRupiah(totalCat)}`;
+    document.getElementById('cycle-detail-list').innerHTML = `
+        <button type="button" class="back-btn" style="margin-bottom:10px; color:#059669;" onclick="openLargestExpenseDetail()">← Kembali ke Urutan Kategori</button>
+        ${list.length ? list.map(t => createTxHtml(t)).join('') : '<p style="text-align:center;color:var(--muted);padding:20px;">Belum ada data.</p>'}
+    `;
     openView('cycle-detail');
 }
 
