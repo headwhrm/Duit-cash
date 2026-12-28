@@ -123,7 +123,7 @@
                     <div id="total-income" class="box-val">Rp 0</div>
                 </button>
             </div>
-            <button type="button" class="top-exp" onclick="openCycleDetail('expense')">
+            <button type="button" class="top-exp" onclick="openLargestExpenseDetail()">
                 <div>
                     <div style="font-size:11px; color:var(--muted); font-weight:700;">Pengeluaran Terbesar</div>
                     <div id="largest-expense-cat" style="font-size:13px; font-weight:800; margin-top:2px;">Belum ada</div>
@@ -322,6 +322,7 @@
     const INCOME_CATEGORIES = ['Gaji Suami', 'Gaji Istri', 'Bonus / THR', 'Pinjaman', 'Lainnya'];
     const EXPENSE_CATEGORIES = ['Belanja Dapur', 'Makan & Minum', 'Perlengkapan Mandi', 'Air PAM', 'Kosmetik', 'Tagihan / Listrik', 'Bensin / Transport', 'Anak', 'Bayar Arisan', 'Pinjaman', 'Lainnya'];
     let currentType = 'expense';
+    let currentLargestCategory = '';
     let transactions = JSON.parse(localStorage.getItem('db_transactions') || '[]');
     let loans = JSON.parse(localStorage.getItem('db_loans') || '[]');
     let isSyncing = false;
@@ -430,24 +431,33 @@
         const { startStr, endStr } = getCycleRange();
         document.getElementById('cycle-label').textContent = `Siklus: ${formatDateID(startStr)} - ${formatDateID(endStr)}`;
 
-        let inc = 0, exp = 0, byCat = {};
-        transactions.forEach(t => {
-            if (t.date >= startStr && t.date <= endStr) {
-                const amt = Number(t.amount || 0);
-                if (t.type === 'income') inc += amt;
-                if (t.type === 'expense') {
-                    exp += amt;
-                    byCat[t.category] = (byCat[t.category] || 0) + amt;
-                }
-            }
-        });
-        document.getElementById('total-income').textContent = formatRupiah(inc);
-        document.getElementById('total-expense').textContent = formatRupiah(exp);
+        let inc = 0, exp = 0, byCat = {}, countByCat = {};
+transactions.forEach(t => {
+    if (t.date >= startStr && t.date <= endStr) {
+        const amt = Number(t.amount || 0);
+        if (t.type === 'income') inc += amt;
+        if (t.type === 'expense') {
+            exp += amt;
+            const catName = (t.category || 'Lainnya').trim();
+            byCat[catName] = (byCat[catName] || 0) + amt;
+            countByCat[catName] = (countByCat[catName] || 0) + 1;
+        }
+    }
+});
+document.getElementById('total-income').textContent = formatRupiah(inc);
+document.getElementById('total-expense').textContent = formatRupiah(exp);
 
-        let topCat = 'Belum ada', topAmt = 0;
-        Object.entries(byCat).forEach(([c, a]) => { if (a > topAmt) { topAmt = a; topCat = c; } });
-        document.getElementById('largest-expense-cat').textContent = topCat;
-        document.getElementById('largest-expense-amt').textContent = formatRupiah(topAmt);
+let topCat = '', topAmt = 0, topCount = 0;
+Object.entries(byCat).forEach(([c, a]) => {
+    if (a > topAmt) {
+        topAmt = a;
+        topCat = c;
+        topCount = countByCat[c] || 0;
+    }
+});
+currentLargestCategory = topCat;
+document.getElementById('largest-expense-cat').textContent = topCat ? `${topCat} (${topCount}x transaksi)` : 'Belum ada';
+document.getElementById('largest-expense-amt').textContent = formatRupiah(topAmt);
 
         let loanTotal = 0;
         loans.forEach(l => loanTotal += Math.round(Number(l.principal || 0) * (1 + Number(l.rate || 15) / 100)));
@@ -493,6 +503,22 @@
         document.getElementById('cycle-detail-list').innerHTML = list.length ? list.map(t => createTxHtml(t)).join('') : '<p style="text-align:center;color:var(--muted);padding:20px;">Belum ada data.</p>';
         openView('cycle-detail');
     }
+    function openLargestExpenseDetail() {
+    if (!currentLargestCategory) {
+        showToast('Belum ada pengeluaran di siklus ini');
+        return;
+    }
+    const { startStr, endStr } = getCycleRange();
+    const list = transactions
+        .filter(t => t.type === 'expense' && (t.category || 'Lainnya').trim() === currentLargestCategory && t.date >= startStr && t.date <= endStr)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
+    const totalCat = list.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+    document.getElementById('cycle-detail-title').textContent = `Rincian ${currentLargestCategory} • Total ${formatRupiah(totalCat)}`;
+    document.getElementById('cycle-detail-list').innerHTML = list.length ? list.map(t => createTxHtml(t)).join('') : '<p style="text-align:center;color:var(--muted);padding:20px;">Belum ada data.</p>';
+    openView('cycle-detail');
+}
+
     function renderLoans() {
         const el = document.getElementById('loans-list');
         if (!loans.length) { el.innerHTML = '<p style="text-align:center;color:var(--muted);padding:20px;">Tidak ada pinjaman aktif. 🎉</p>'; return; }
